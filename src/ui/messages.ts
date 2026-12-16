@@ -30,7 +30,7 @@ export const MESSAGES: Record<MessageKey, Message> = {
   samplesMissing: { tone: 'info', title: 'Suono di violino non disponibile',
     body: 'I campioni di violino non sono stati caricati: gli esercizi suonano con un timbro sintetico.' },
   notCalibrated: { tone: 'info', title: 'Ritmo non valutato',
-    body: 'Non sono riuscito a misurare il ritardo del microfono dai fischi del conteggio. Alza il volume e togli cuffie o Bluetooth; come riserva puoi calibrarlo dalla schermata iniziale, così il ritmo viene valutato.' },
+    body: 'Non sono riuscito a misurare il ritardo del microfono dai fischi iniziali. Alza il volume e togli cuffie o Bluetooth; come riserva puoi calibrarlo dalla schermata iniziale, così il ritmo viene valutato.' },
 };
 
 export function messageBox(key: MessageKey, ...actions: HTMLElement[]): HTMLElement {

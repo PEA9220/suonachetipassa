@@ -41,7 +41,7 @@ export function renderSummary(app: App, o: Outcome): void {
       }))),
     h('p', { class: 'hint' }, o.latencyMs === null
       ? 'Ritardo del microfono non misurato.'
-      : `Ritardo del microfono: ${Math.round(o.latencyMs)} ms, ${o.latencySource === 'countIn' ? 'misurato nel conteggio' : 'dalla calibrazione salvata'}.`),
+      : `Ritardo del microfono: ${Math.round(o.latencyMs)} ms, ${o.latencySource === 'attempt' ? 'misurato in questo tentativo' : 'dalla calibrazione salvata'}.`),
     h('button', { class: 'btn quiet', onclick: () => saveAttempt(o) }, 'Salva i dati del tentativo'));
 
   screen(app.root,

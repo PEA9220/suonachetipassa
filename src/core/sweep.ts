@@ -17,8 +17,8 @@ export const SWEEP = {
 const MIN_PEAK_RATIO = 15; // solo rumore arriva a ~7; uno sweep 14 dB sotto il rumore a ~24
 const MIN_VALID = 6;
 
-/** Sweep logaritmico da f0 a f1 con rampe a coseno rialzato; `down` è lo stesso rovesciato nel tempo. */
-export function makeSweep(sampleRate: number, direction: 'up' | 'down' = 'up'): Float32Array {
+/** Sweep logaritmico da f0 a f1 con rampe a coseno rialzato. */
+export function makeSweep(sampleRate: number): Float32Array {
   const n = Math.round((SWEEP.durationMs / 1000) * sampleRate);
   const T = SWEEP.durationMs / 1000, k = Math.log(SWEEP.f1 / SWEEP.f0);
   const ramp = Math.round((SWEEP.rampMs / 1000) * sampleRate);
@@ -30,7 +30,7 @@ export function makeSweep(sampleRate: number, direction: 'up' | 'down' = 'up'): 
     const w = edge < ramp ? 0.5 * (1 - Math.cos((Math.PI * edge) / ramp)) : 1;
     out[i] = SWEEP.amplitude * w * Math.sin(phase);
   }
-  return direction === 'down' ? out.reverse() : out;
+  return out;
 }
 
 /** Istanti di emissione degli sweep, in ms dall'avvio. */
@@ -48,14 +48,9 @@ function median(xs: number[]): number {
  * trovato per correlazione: uno per ogni sweep riconosciuto con un picco netto, nell'ordine di emissione.
  */
 export function analyzeSweeps(rec: RawRecording, emitMs: number[], template: Float32Array): number[] {
-  return analyzeBeats(rec, emitMs.map(e => ({ emitMs: e, template })));
-}
-
-/** Come analyzeSweeps, con un modello per ciascuno sweep (per esempio l'accento discendente del conteggio). */
-export function analyzeBeats(rec: RawRecording, beats: { emitMs: number; template: Float32Array }[]): number[] {
   const toIndex = (ms: number) => Math.round(((ms - rec.startMs) / 1000) * rec.sampleRate);
   const delays: number[] = [];
-  for (const { emitMs: e, template } of beats) {
+  for (const e of emitMs) {
     const from = toIndex(e - SEARCH_BEFORE_MS);
     const to = toIndex(e + SEARCH_AFTER_MS) + template.length;
     if (from < 0 || to > rec.samples.length) continue; // finestra fuori dalla registrazione
@@ -91,20 +86,26 @@ export function sweepDetail(delays: number[], total: number): string {
   return `${delays.length} fischi su ${total} · tra ${min} e ${max} ms`;
 }
 
-const COUNT_IN_AGREE_MS = 3;
-const COUNT_IN_MIN_AGREE = 2;
+/** Fischi emessi appena si apre il microfono, prima del conteggio, per misurare il ritardo di quel tentativo. */
+export const PRELUDE = { count: 3, spacingMs: 450, gapMs: 300 } as const;
+
+const PRELUDE_AGREE_MS = 3;
+const PRELUDE_MIN_AGREE = 2;
+
+/** Istanti dei fischi iniziali, in ms dall'avvio. */
+export function preludeTimesMs(): number[] {
+  return Array.from({ length: PRELUDE.count }, (_, i) => i * PRELUDE.spacingMs);
+}
 
 /**
- * Latenza misurata sugli sweep del conteggio (`beatsMs`, orologio audio; il primo è l'accento discendente).
- * Il microfono appena aperto può perdere il primo battito e i battiti sono pochi: vale solo se almeno 2 ritardi,
- * e più della metà di quelli riconosciuti, stanno entro 3 ms dalla mediana. Null altrimenti.
- * Funziona finché i battiti distano più della finestra di ricerca (520 ms): i tempi vanno da 60 a 100 al minuto.
+ * Latenza misurata sui fischi iniziali (`emitMs`, orologio audio). Il microfono appena aperto può perdere il
+ * primo fischio e i fischi sono pochi: vale solo se almeno 2 ritardi, e più della metà di quelli riconosciuti,
+ * stanno entro 3 ms dalla mediana. Null altrimenti.
  */
-export function measureCountInLatency(rec: RawRecording, beatsMs: number[]): number | null {
-  const up = makeSweep(rec.sampleRate), down = makeSweep(rec.sampleRate, 'down');
-  const delays = analyzeBeats(rec, beatsMs.map((e, i) => ({ emitMs: e, template: i === 0 ? down : up })));
+export function measurePreludeLatency(rec: RawRecording, emitMs: number[]): number | null {
+  const delays = analyzeSweeps(rec, emitMs, makeSweep(rec.sampleRate));
   if (delays.length === 0) return null;
   const m = median(delays);
-  const agree = delays.filter(d => Math.abs(d - m) <= COUNT_IN_AGREE_MS);
-  return agree.length >= COUNT_IN_MIN_AGREE && agree.length * 2 > delays.length ? median(agree) : null;
+  const agree = delays.filter(d => Math.abs(d - m) <= PRELUDE_AGREE_MS);
+  return agree.length >= PRELUDE_MIN_AGREE && agree.length * 2 > delays.length ? median(agree) : null;
 }

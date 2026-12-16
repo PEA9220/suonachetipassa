@@ -17,7 +17,7 @@ describe('messaggi della tabella "Gestione degli errori"', () => {
   });
   it('calibrazione mai fatta: ritmo non valutato finché non la fai', () => {
     expect(MESSAGES.notCalibrated.body).toMatch(/ritmo/i);
-    expect(MESSAGES.notCalibrated.body).toMatch(/conteggio/);
+    expect(MESSAGES.notCalibrated.body).toMatch(/fischi iniziali/);
   });
   it('dati illeggibili: si riparte dal livello 1', () => {
     expect(MESSAGES.storageReset.body).toMatch(/livello 1/);
