@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { crossCorrelate } from '../src/core/fft';
-import { SWEEP, makeSweep, measureSweepLatency, sweepTimesMs } from '../src/core/sweep';
+import { SWEEP, analyzeSweeps, makeSweep, measureSweepLatency, sweepDetail, sweepTimesMs } from '../src/core/sweep';
 import type { RawRecording } from '../src/core/rawcapture';
 import { noise } from './helpers/signals';
 
@@ -81,5 +81,25 @@ describe('measureSweepLatency', () => {
   it('registrazione che inizia dopo il primo sweep: lo ignora senza eccezioni', () => {
     const rec = recording([{ delayMs: 87, amp: 0.3 }], { startMs: EMIT[0] + 50 });
     expect(measureSweepLatency(rec, EMIT, template)).toBeCloseTo(87, 0);
+  });
+});
+
+describe('analyzeSweeps', () => {
+  it('restituisce un ritardo per ogni sweep riconosciuto', () => {
+    const delays = analyzeSweeps(recording([{ delayMs: 87, amp: 0.3 }], { skip: [1, 4, 6] }), EMIT, template);
+    expect(delays).toHaveLength(5);
+    for (const d of delays) expect(d).toBeCloseTo(87, 0);
+  });
+  it('nessun ritardo con solo rumore', () => {
+    expect(analyzeSweeps(recording([], { noiseAmp: 0.3, withSweeps: false }), EMIT, template)).toEqual([]);
+  });
+});
+
+describe('sweepDetail', () => {
+  it('quanti fischi e tra quali ritardi, arrotondati', () => {
+    expect(sweepDetail([81.4, 84.6, 82, 83], 8)).toBe('4 fischi su 8 · tra 81 e 85 ms');
+  });
+  it('nessun fischio riconosciuto', () => {
+    expect(sweepDetail([], 8)).toBe('0 fischi su 8');
   });
 });

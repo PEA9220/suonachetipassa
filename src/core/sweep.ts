@@ -44,10 +44,10 @@ function median(xs: number[]): number {
 }
 
 /**
- * Latenza (ms) tra l'emissione degli sweep (`emitMs`, orologio audio) e il loro arrivo nella registrazione,
- * trovato per correlazione; null se gli sweep riconosciuti con un picco netto sono meno di 6.
+ * Ritardi (ms) tra l'emissione di ciascuno sweep (`emitMs`, orologio audio) e il suo arrivo nella registrazione,
+ * trovato per correlazione: uno per ogni sweep riconosciuto con un picco netto, nell'ordine di emissione.
  */
-export function measureSweepLatency(rec: RawRecording, emitMs: number[], template: Float32Array): number | null {
+export function analyzeSweeps(rec: RawRecording, emitMs: number[], template: Float32Array): number[] {
   const toIndex = (ms: number) => Math.round(((ms - rec.startMs) / 1000) * rec.sampleRate);
   const delays: number[] = [];
   for (const e of emitMs) {
@@ -66,5 +66,22 @@ export function measureSweepLatency(rec: RawRecording, emitMs: number[], templat
     const arrival = rec.startMs + ((from + best) / rec.sampleRate) * 1000;
     delays.push(arrival - e);
   }
+  return delays;
+}
+
+/** Latenza: mediana dei ritardi degli sweep riconosciuti; null se sono meno di 6. */
+export function latencyFromDelays(delays: number[]): number | null {
   return delays.length >= MIN_VALID ? median(delays) : null;
+}
+
+/** Latenza misurata dagli sweep; null se quelli riconosciuti sono meno di 6. */
+export function measureSweepLatency(rec: RawRecording, emitMs: number[], template: Float32Array): number | null {
+  return latencyFromDelays(analyzeSweeps(rec, emitMs, template));
+}
+
+/** Riga diagnostica per l'utente: quanti sweep sono stati riconosciuti e tra quali ritardi. */
+export function sweepDetail(delays: number[], total: number): string {
+  if (delays.length === 0) return `0 fischi su ${total}`;
+  const min = Math.round(Math.min(...delays)), max = Math.round(Math.max(...delays));
+  return `${delays.length} fischi su ${total} · tra ${min} e ${max} ms`;
 }

@@ -6,7 +6,7 @@ import { framesToNotes } from '../core/segment';
 import { CALIBRATION_BPM, calibrationClicks, computeLatency } from '../core/calibration';
 import type { LatencyMethod } from '../core/progress';
 import { RawRecorder } from '../core/rawcapture';
-import { SWEEP, makeSweep, measureSweepLatency, sweepTimesMs } from '../core/sweep';
+import { SWEEP, analyzeSweeps, latencyFromDelays, makeSweep, sweepDetail, sweepTimesMs } from '../core/sweep';
 import { Listener } from '../audio/listener';
 import { audioContext, toneContext, unlockAudio } from '../audio/player';
 import { keepAwake, releaseAwake } from './wakelock';
@@ -46,8 +46,11 @@ export async function runViolinCalibration(app: App, box: HTMLElement): Promise<
   return computeLatency(clickTimes.slice(measuredFrom), onsets);
 }
 
-/** Calibrazione automatica: il telefono emette gli sweep e li riascolta. Restituisce la latenza o null. */
-export async function runAutoCalibration(app: App, box: HTMLElement): Promise<number | null> {
+/** Esito di una calibrazione: la latenza (null se non riuscita) e, se c'è, una riga di dati diagnostici. */
+type Outcome = { latency: number | null; detail: string | null };
+
+/** Calibrazione automatica: il telefono emette gli sweep e li riascolta. */
+export async function runAutoCalibration(app: App, box: HTMLElement): Promise<Outcome> {
   box.replaceChildren(h('p', { class: 'big-status' }, 'Silenzio: sto misurando'));
   const ctx = audioContext();
   const recorder = new RawRecorder(ctx.sampleRate, Math.round((ctx.sampleRate * HOP_MS) / 1000));
@@ -60,7 +63,9 @@ export async function runAutoCalibration(app: App, box: HTMLElement): Promise<nu
     listener.stop();
   }
   const rec = recorder.result();
-  return rec === null ? null : measureSweepLatency(rec, emitMs, makeSweep(rec.sampleRate));
+  if (rec === null) return { latency: null, detail: 'registrazione interrotta' };
+  const delays = analyzeSweeps(rec, emitMs, makeSweep(rec.sampleRate));
+  return { latency: latencyFromDelays(delays), detail: sweepDetail(delays, emitMs.length) };
 }
 
 export function renderCalibration(app: App, firstRun = false): void {
@@ -75,12 +80,15 @@ export function renderCalibration(app: App, firstRun = false): void {
     try {
       await unlockAudio();
       await keepAwake();
-      const latency = method === 'violin' ? await runViolinCalibration(app, box) : await runAutoCalibration(app, box);
+      const { latency, detail }: Outcome = method === 'violin'
+        ? { latency: await runViolinCalibration(app, box), detail: null }
+        : await runAutoCalibration(app, box);
+      const detailEl = detail === null ? null : h('p', { class: 'hint' }, detail);
       if (latency === null) {
-        box.replaceChildren(messageBox(method === 'violin' ? 'calibrationFailed' : 'autoCalibrationFailed'));
+        box.replaceChildren(messageBox(method === 'violin' ? 'calibrationFailed' : 'autoCalibrationFailed'), detailEl ?? '');
       } else {
         await app.setState({ ...app.state, latencyMs: latency, latencyMethod: method });
-        box.replaceChildren(h('p', { class: 'big-status' }, `Ritardo: ${Math.round(latency)} ms`),
+        box.replaceChildren(h('p', { class: 'big-status' }, `Ritardo: ${Math.round(latency)} ms`), detailEl ?? '',
           h('p', {}, 'Salvato. Da ora il ritmo viene valutato dal livello 3 in su.'));
       }
     } catch (e) {
