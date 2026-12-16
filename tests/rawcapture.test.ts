@@ -25,8 +25,16 @@ describe('RawRecorder', () => {
   });
   it('salto nell\'orologio → null', () => {
     const r = new RawRecorder(SR, HOP);
-    blocks().forEach((b, i) => r.push(b.block, b.endTimeS + (i >= 5 ? 10 / SR : 0)));
+    blocks().forEach((b, i) => r.push(b.block, b.endTimeS + (i >= 5 ? 128 / SR : 0)));
     expect(r.result()).toBeNull();
+  });
+  it('un istante che oscilla di un quanto (128 campioni) e poi torna non è un salto', () => {
+    const r = new RawRecorder(SR, HOP);
+    blocks().forEach((b, i) => r.push(b.block, b.endTimeS + (i === 0 || i === 7 || i === 15 ? 128 / SR : 0)));
+    const rec = r.result()!;
+    expect(rec).not.toBeNull();
+    expect(Array.from(rec.samples)).toEqual(Array.from(signal));
+    expect(rec.startMs).toBeCloseTo((T0 - N / SR) * 1000, 6);
   });
   it('nessun blocco → null', () => {
     expect(new RawRecorder(SR, HOP).result()).toBeNull();
