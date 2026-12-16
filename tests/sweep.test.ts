@@ -11,9 +11,9 @@ const EMIT = sweepTimesMs().map(t => 1200 + t);
 type Copy = { delayMs: number; amp: number };
 
 /** Registrazione simulata: rumore, più ogni sweep (tranne `skip`) copiato con i ritardi e le ampiezze date. */
-function recording(copies: Copy[], opts: { noiseAmp?: number; startMs?: number; skip?: number[]; withSweeps?: boolean } = {}): RawRecording {
+function recording(copies: Copy[], opts: { noiseAmp?: number; startMs?: number; endMs?: number; skip?: number[]; withSweeps?: boolean } = {}): RawRecording {
   const startMs = opts.startMs ?? 1000;
-  const length = Math.round(5.5 * SR);
+  const length = Math.round((((opts.endMs ?? startMs + 5500) - startMs) / 1000) * SR);
   const samples = noise(SR, length, 7).map(x => x * (opts.noiseAmp ?? 0.01));
   if (opts.withSweeps !== false) {
     EMIT.forEach((e, k) => {
@@ -69,6 +69,14 @@ describe('measureSweepLatency', () => {
   });
   it('solo rumore → null', () => {
     expect(measureSweepLatency(recording([], { noiseAmp: 0.3, withSweeps: false }), EMIT, template)).toBeNull();
+  });
+  it('una registrazione che si ferma poco prima della fine della coda misura anche l\'ultimo sweep', () => {
+    // il riproduttore smette di ascoltare a ultimo sweep + tailMs; l'ultimo blocco arriva qualche ms prima
+    const rec = recording([{ delayMs: 87, amp: 0.3 }], { skip: [0, 1], endMs: EMIT[7] + SWEEP.tailMs - 15 });
+    expect(measureSweepLatency(rec, EMIT, template)).toBeCloseTo(87, 0);
+  });
+  it('il primo sweep lascia al microfono il tempo di avviarsi', () => {
+    expect(sweepTimesMs()[0]).toBeGreaterThanOrEqual(300);
   });
   it('registrazione che inizia dopo il primo sweep: lo ignora senza eccezioni', () => {
     const rec = recording([{ delayMs: 87, amp: 0.3 }], { startMs: EMIT[0] + 50 });

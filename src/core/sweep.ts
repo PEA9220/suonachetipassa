@@ -1,14 +1,19 @@
 import { crossCorrelate } from './fft';
 import type { RawRecording } from './rawcapture';
 
-/** Segnale e regole della calibrazione automatica (vedi la spec della calibrazione). */
-export const SWEEP = {
-  f0: 1000, f1: 6000, durationMs: 100, rampMs: 5, amplitude: 0.5,
-  count: 8, spacingMs: 500, tailMs: 500,
-} as const;
-
 const SEARCH_BEFORE_MS = 20;
 const SEARCH_AFTER_MS = 400;
+const DURATION_MS = 100;
+
+/** Segnale e regole della calibrazione automatica (vedi la spec della calibrazione). */
+export const SWEEP = {
+  f0: 1000, f1: 6000, durationMs: DURATION_MS, rampMs: 5, amplitude: 0.5,
+  count: 8, spacingMs: 500,
+  // il microfono appena acceso può perdere l'inizio: il primo sweep parte dopo un margine
+  leadMs: 400,
+  // si ascolta finché la finestra dell'ultimo sweep è tutta registrata, con margine per l'ultimo blocco
+  tailMs: SEARCH_AFTER_MS + DURATION_MS + 200,
+} as const;
 const MIN_PEAK_RATIO = 15; // solo rumore arriva a ~7; uno sweep 14 dB sotto il rumore a ~24
 const MIN_VALID = 6;
 
@@ -30,7 +35,7 @@ export function makeSweep(sampleRate: number): Float32Array {
 
 /** Istanti di emissione degli sweep, in ms dall'avvio. */
 export function sweepTimesMs(): number[] {
-  return Array.from({ length: SWEEP.count }, (_, i) => i * SWEEP.spacingMs);
+  return Array.from({ length: SWEEP.count }, (_, i) => SWEEP.leadMs + i * SWEEP.spacingMs);
 }
 
 function median(xs: number[]): number {

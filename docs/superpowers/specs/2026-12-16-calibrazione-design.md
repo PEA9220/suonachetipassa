@@ -75,7 +75,7 @@ Il pulsante "Più tardi"/"Indietro" resta com'è.
   ingresso e in uscita per evitare scatti.
 - Generato una volta come `AudioBuffer` alla frequenza del contesto audio e riprodotto con
   `AudioBufferSourceNode` programmati sull'orologio del contesto (lo stesso del microfono).
-- 8 sweep, uno ogni 500 ms (circa 4 s in tutto), più 500 ms di coda di ascolto.
+- 8 sweep, uno ogni 500 ms, il primo dopo 400 ms (il microfono appena acceso può perdere l'inizio); coda di ascolto di 700 ms, così la finestra di ricerca dell'ultimo sweep è tutta registrata.
 - Volume: ampiezza di picco 0,5 (chiamata del costruttore: deve essere ben udibile da un telefono sul leggio senza
   distorcere; da ritoccare dopo le prove).
 
