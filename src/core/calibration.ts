@@ -1,3 +1,16 @@
+import type { Click } from './schedule';
+
+export const CALIBRATION_BPM = 60;
+export const COUNT_IN_BEATS = 4;
+export const MEASURED_BEATS = 8;
+
+/** Click della calibrazione con il violino: una battuta a vuoto, poi i click misurati, senza pause. */
+export function calibrationClicks(): { clicks: Click[]; measuredFrom: number } {
+  const beat = 60000 / CALIBRATION_BPM;
+  const clicks = Array.from({ length: COUNT_IN_BEATS + MEASURED_BEATS }, (_, i) => ({ timeMs: i * beat, accent: i === 0 }));
+  return { clicks, measuredFrom: COUNT_IN_BEATS };
+}
+
 const MAX_MATCH_MS = 400;
 const MIN_MATCHES = 6;
 
