@@ -3,7 +3,7 @@ import { MicPermissionError, MicUnavailableError } from '../audio/listener';
 
 export type MessageKey =
   | 'micDenied' | 'micUnavailable' | 'silent' | 'noisy' | 'interrupted'
-  | 'calibrationFailed' | 'storageReset' | 'audioFailed' | 'samplesMissing' | 'notCalibrated';
+  | 'calibrationFailed' | 'autoCalibrationFailed' | 'storageReset' | 'audioFailed' | 'samplesMissing' | 'notCalibrated';
 
 type Message = { title: string; body: string; tone: 'error' | 'info' };
 
@@ -21,6 +21,8 @@ export const MESSAGES: Record<MessageKey, Message> = {
     body: 'L’hai fermato prima della fine, quindi non conta per lo sblocco.' },
   calibrationFailed: { tone: 'info', title: 'Calibrazione non riuscita',
     body: 'Ho riconosciuto meno di 6 La sugli 8 click. Suona un La breve e deciso su ogni click, poi ripeti.' },
+  autoCalibrationFailed: { tone: 'info', title: 'Calibrazione automatica non riuscita',
+    body: 'Non ho sentito abbastanza bene i fischi. Alza il volume, stacca cuffie o altoparlanti Bluetooth, cerca silenzio e riprova; oppure usa la calibrazione con il violino.' },
   storageReset: { tone: 'info', title: 'Progressi azzerati',
     body: 'I dati salvati erano illeggibili, quindi riparti dal livello 1. Se succede spesso, controlla che il browser non cancelli i dati del sito.' },
   audioFailed: { tone: 'error', title: 'L’audio non parte',

@@ -75,7 +75,7 @@ Il pulsante "Più tardi"/"Indietro" resta com'è.
   ingresso e in uscita per evitare scatti.
 - Generato una volta come `AudioBuffer` alla frequenza del contesto audio e riprodotto con
   `AudioBufferSourceNode` programmati sull'orologio del contesto (lo stesso del microfono).
-- 8 sweep, uno ogni 500 ms (circa 4 s in tutto), più 500 ms di coda di ascolto.
+- 8 sweep, uno ogni 500 ms, il primo dopo 400 ms (il microfono appena acceso può perdere l'inizio); coda di ascolto di 700 ms, così la finestra di ricerca dell'ultimo sweep è tutta registrata.
 - Volume: ampiezza di picco 0,5 (chiamata del costruttore: deve essere ben udibile da un telefono sul leggio senza
   distorcere; da ritoccare dopo le prove).
 
@@ -95,7 +95,7 @@ Il pulsante "Più tardi"/"Indietro" resta com'è.
   assoluto massimo. Implementazione (diretta o con FFT) a scelta del costruttore, purché l'analisi delle 8
   finestre resti sotto il mezzo secondo su un telefono medio.
 - Uno sweep conta solo se il picco è netto: rapporto tra picco e mediana dei valori assoluti della correlazione
-  nella finestra sopra una soglia (valore iniziale 8, da tarare con i test).
+  nella finestra sopra una soglia: 15 (tarata sui test: solo rumore arriva a circa 7, uno sweep 14 dB sotto il rumore a circa 24).
 - Latenza = mediana di `arrivo_k − e_k` sugli sweep validi; servono almeno 6 sweep validi su 8.
 - La parte di calcolo (correlazione, picco, mediana) sta in `src/core/` senza dipendenze dal browser, come
   `computeLatency`, così è testabile.

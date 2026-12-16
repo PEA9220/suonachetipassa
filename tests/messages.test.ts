@@ -21,4 +21,11 @@ describe('messaggi della tabella "Gestione degli errori"', () => {
   it('dati illeggibili: si riparte dal livello 1', () => {
     expect(MESSAGES.storageReset.body).toMatch(/livello 1/);
   });
+  it('calibrazione automatica non riuscita: volume, Bluetooth, silenzio, alternativa col violino', () => {
+    const body = MESSAGES.autoCalibrationFailed.body;
+    expect(body).toMatch(/volume/);
+    expect(body).toMatch(/Bluetooth/);
+    expect(body).toMatch(/silenzio/);
+    expect(body).toMatch(/violino/);
+  });
 });

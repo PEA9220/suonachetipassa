@@ -1,10 +1,13 @@
 import { LEVELS } from './levels';
 
+export type LatencyMethod = 'violin' | 'auto';
+
 export type ProgressState = {
   unlockedLevel: number;
   currentLevel: number;
   history: Record<number, number[]>;
   latencyMs: number | null;
+  latencyMethod: LatencyMethod | null;
 };
 
 const WINDOW = 10;
@@ -12,7 +15,7 @@ const UNLOCK_AVERAGE = 0.8;
 const MAX_LEVEL = LEVELS.length;
 
 export function initialState(): ProgressState {
-  return { unlockedLevel: 1, currentLevel: 1, history: {}, latencyMs: null };
+  return { unlockedLevel: 1, currentLevel: 1, history: {}, latencyMs: null, latencyMethod: null };
 }
 
 /** Sblocco: media ≥ 0,80 sugli ultimi 10 esercizi validi. */
@@ -49,5 +52,7 @@ export function validateState(raw: unknown): ProgressState | null {
     if (!isLevel(level) || !Array.isArray(v) || !v.every(x => typeof x === 'number' && x >= 0 && x <= 1)) return null;
     history[level] = v.slice(-WINDOW);
   }
-  return { unlockedLevel: r.unlockedLevel, currentLevel: r.currentLevel, history, latencyMs: r.latencyMs as number | null };
+  // il metodo manca nei dati delle versioni precedenti; un valore sconosciuto non rende illeggibile lo stato
+  const latencyMethod = r.latencyMethod === 'violin' || r.latencyMethod === 'auto' ? r.latencyMethod : null;
+  return { unlockedLevel: r.unlockedLevel, currentLevel: r.currentLevel, history, latencyMs: r.latencyMs as number | null, latencyMethod };
 }

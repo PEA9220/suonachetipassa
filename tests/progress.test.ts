@@ -3,7 +3,7 @@ import { initialState, canUnlock, recordResult, validateState, type ProgressStat
 
 describe('progress', () => {
   it('stato iniziale', () => {
-    expect(initialState()).toEqual({ unlockedLevel: 1, currentLevel: 1, history: {}, latencyMs: null });
+    expect(initialState()).toEqual({ unlockedLevel: 1, currentLevel: 1, history: {}, latencyMs: null, latencyMethod: null });
   });
   it('regola di sblocco', () => {
     expect(canUnlock(Array(9).fill(1))).toBe(false);
@@ -45,5 +45,19 @@ describe('progress', () => {
     expect(validateState(initialState())).toEqual(initialState());
     expect(validateState({ ...initialState(), unlockedLevel: 3, history: { 2: [0.5, 1] }, latencyMs: 110 }))
       .toEqual({ ...initialState(), unlockedLevel: 3, history: { 2: [0.5, 1] }, latencyMs: 110 });
+  });
+});
+
+describe('metodo di calibrazione', () => {
+  const old = { unlockedLevel: 3, currentLevel: 2, history: { 2: [0.5] }, latencyMs: 110 };
+  it('stato senza latencyMethod si carica con null', () => {
+    expect(validateState(old)).toEqual({ ...old, latencyMethod: null });
+  });
+  it('latencyMethod \'auto\' e \'violin\' si conservano', () => {
+    expect(validateState({ ...old, latencyMethod: 'auto' })?.latencyMethod).toBe('auto');
+    expect(validateState({ ...old, latencyMethod: 'violin' })?.latencyMethod).toBe('violin');
+  });
+  it('latencyMethod non valido diventa null senza scartare lo stato', () => {
+    expect(validateState({ ...old, latencyMethod: 'xyz' })).toEqual({ ...old, latencyMethod: null });
   });
 });

@@ -41,7 +41,7 @@ export function renderHome(app: App, notice?: MessageKey): void {
     h('h2', {}, 'Ritardo del microfono'),
     h('p', {}, s.latencyMs === null
       ? 'Non ancora misurato: il ritmo non viene valutato finché non calibri.'
-      : `Misurato: ${Math.round(s.latencyMs)} ms.`),
+      : `Misurato: ${Math.round(s.latencyMs)} ms${s.latencyMethod === 'auto' ? ' (automatica)' : s.latencyMethod === 'violin' ? ' (con il violino)' : ''}.`),
     h('div', { class: 'actions' },
       h('button', { class: 'btn', onclick: () => app.calibration() }, s.latencyMs === null ? 'Calibra' : 'Calibra di nuovo'),
       h('a', { class: 'btn quiet', href: '#prova' }, 'Prova il microfono')),
