@@ -22,7 +22,8 @@ export class Listener {
   private readonly ctx: Tone.BaseContext;
   constructor(ctx: Tone.BaseContext) { this.ctx = ctx; }
 
-  async start(onFrame: (f: PitchFrame) => void): Promise<void> {
+  /** `onBlock`, se dato, riceve anche ogni blocco grezzo con l'istante subito dopo il suo ultimo campione (s). */
+  async start(onFrame: (f: PitchFrame) => void, onBlock?: (block: Float32Array, endTimeS: number) => void): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia) throw new MicUnavailableError('getUserMedia non disponibile');
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
@@ -49,6 +50,7 @@ export class Listener {
           hz: level >= 0.005 ? detectPitch(block, sampleRate) : null,
           rms: level,
         });
+        onBlock?.(block, endTime);
       };
       // il nodo va collegato all'uscita perché il browser lo faccia lavorare; guadagno zero
       this.sink = this.ctx.createGain();
