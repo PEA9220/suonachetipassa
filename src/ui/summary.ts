@@ -39,6 +39,9 @@ export function renderSummary(app: App, o: Outcome): void {
           h('td', {}, early ? 'nel conteggio' : `${Math.round(n.startMs)} ms`),
           h('td', {}, `${Math.round(n.durationMs)} ms`));
       }))),
+    h('p', { class: 'hint' }, o.latencyMs === null
+      ? 'Ritardo del microfono non misurato.'
+      : `Ritardo del microfono: ${Math.round(o.latencyMs)} ms, ${o.latencySource === 'countIn' ? 'misurato nel conteggio' : 'dalla calibrazione salvata'}.`),
     h('button', { class: 'btn quiet', onclick: () => saveAttempt(o) }, 'Salva i dati del tentativo'));
 
   screen(app.root,
@@ -75,6 +78,7 @@ function saveAttempt(o: Outcome): void {
     savedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
     latencyMs: o.latencyMs,
+    latencySource: o.latencySource,
     exercise: o.ex,
     frames: o.frames.map(f => ({ timeMs: Math.round(f.timeMs * 10) / 10, hz: f.hz === null ? null : Math.round(f.hz * 100) / 100, rms: Math.round(f.rms * 10000) / 10000 })),
     played: o.played,

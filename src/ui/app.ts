@@ -9,6 +9,8 @@ export type Outcome = {
   ex: Exercise; evaluation: Evaluation; newlyUnlocked: number | null; rhythmSkipped: 'level' | 'calibration' | null;
   /** Note e frame del tentativo, con i tempi misurati dalla fine del conteggio. */
   played: PlayedNote[]; frames: PitchFrame[]; latencyMs: number | null;
+  /** Da dove viene il ritardo usato: misurato nel conteggio di questo tentativo o dalla calibrazione salvata. */
+  latencySource: 'countIn' | 'calibration' | null;
 };
 
 /** Ciò che ogni schermata riceve: stato, riproduttore e navigazione. */

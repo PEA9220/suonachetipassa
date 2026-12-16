@@ -14,14 +14,20 @@ import { recordResult } from '../core/progress';
 import { noteName } from '../core/notes';
 import { listenDecision, minNoteMsFor, stopAtMs } from '../core/session';
 import { buildCountIn, buildPlayback } from '../core/schedule';
+import { HOP_MS } from '../core/pitch';
+import { RawRecorder } from '../core/rawcapture';
+import { measureCountInLatency } from '../core/sweep';
 import { Listener } from '../audio/listener';
 import { audioContext, toneContext, unlockAudio } from '../audio/player';
 
 type Attempt =
-  | { kind: 'played'; notes: PlayedNote[]; frames: PitchFrame[] }
+  | { kind: 'played'; notes: PlayedNote[]; frames: PitchFrame[]; countInLatencyMs: number | null }
   | { kind: 'silent' | 'noisy' | 'interrupted' };
 
 let showScore = false;
+
+/** Dopo l'ultimo battito si registra ancora quanto basta a coprire la sua finestra di ricerca (520 ms). */
+const COUNT_IN_LISTEN_MS = 600;
 
 export function renderExercise(app: App, ex: Exercise, notice?: MessageKey): void {
   const level = getLevel(ex.level);
@@ -99,11 +105,13 @@ export function renderExercise(app: App, ex: Exercise, notice?: MessageKey): voi
       return;
     }
     const tol = level.tolerances;
-    const latency = app.state.latencyMs;
+    // il ritardo cambia a ogni apertura del microfono: vale quello misurato nel conteggio, la calibrazione è la riserva
+    const latency = attempt.countInLatencyMs ?? app.state.latencyMs;
     const evaluation = evaluate(ex, attempt.notes, tol, latency);
     const { state, newlyUnlocked } = recordResult(app.state, ex.level, evaluation.total, true);
     await app.setState(state);
-    app.summary({ ex, evaluation, newlyUnlocked, played: attempt.notes, frames: attempt.frames, latencyMs: latency,
+    const latencySource = attempt.countInLatencyMs !== null ? 'countIn' : latency !== null ? 'calibration' : null;
+    app.summary({ ex, evaluation, newlyUnlocked, played: attempt.notes, frames: attempt.frames, latencyMs: latency, latencySource,
       rhythmSkipped: tol.rhythmMs === null ? 'level' : latency === null ? 'calibration' : null });
   });
 
@@ -130,6 +138,9 @@ async function runAttempt(app: App, ex: Exercise, status: HTMLElement, stopBtn: 
   const ctx = audioContext();
   const frames: PitchFrame[] = [];
   const live = h('p', { class: 'live-note' }, '');
+  // segnale grezzo solo per il conteggio: si smette di registrare passata la finestra dell'ultimo battito
+  const recorder = new RawRecorder(ctx.sampleRate, Math.round((ctx.sampleRate * HOP_MS) / 1000));
+  let recordUntilMs = Infinity;
   const listener = new Listener(toneContext());
   await listener.start(f => {
     frames.push(f);
@@ -137,7 +148,7 @@ async function runAttempt(app: App, ex: Exercise, status: HTMLElement, stopBtn: 
       const { midi, cents } = hzToMidiCents(f.hz);
       live.textContent = `${noteName(midi)} ${cents >= 0 ? '+' : '−'}${Math.abs(Math.round(cents))}`;
     }
-  });
+  }, (block, endTimeS) => { if (endTimeS * 1000 <= recordUntilMs) recorder.push(block, endTimeS); });
 
   try {
     // conteggio: i battiti si accendono uno alla volta
@@ -150,7 +161,8 @@ async function runAttempt(app: App, ex: Exercise, status: HTMLElement, stopBtn: 
       const i = Math.floor((ctx.currentTime * 1000 - t0 - 150) / beatMs);
       beatEls.forEach((el, k) => el.classList.toggle('on', k <= i));
     }, 30);
-    const countEnd = await app.player.playCountIn(ex);
+    const { beatsMs, endMs: countEnd } = await app.player.playCountIn(ex);
+    recordUntilMs = beatsMs[beatsMs.length - 1] + COUNT_IN_LISTEN_MS;
     clearInterval(ticker);
 
     status.replaceChildren(h('p', { class: 'big-status' }, 'Suona'), live);
@@ -175,7 +187,9 @@ async function runAttempt(app: App, ex: Exercise, status: HTMLElement, stopBtn: 
     if (kind !== 'done') return { kind };
     if (isNoisy(frames.filter(f => f.timeMs >= countEnd))) return { kind: 'noisy' };
     const relative = frames.map(f => ({ ...f, timeMs: f.timeMs - countEnd }));
-    return { kind: 'played', notes: framesToNotes(relative, { minNoteMs: minNoteMsFor(ex) }), frames: relative };
+    const rec = recorder.result();
+    const countInLatencyMs = rec === null ? null : measureCountInLatency(rec, beatsMs);
+    return { kind: 'played', countInLatencyMs, notes: framesToNotes(relative, { minNoteMs: minNoteMsFor(ex) }), frames: relative };
   } finally {
     listener.stop();
   }

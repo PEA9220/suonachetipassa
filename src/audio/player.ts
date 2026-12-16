@@ -55,6 +55,7 @@ export class Player {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private finish: (() => void) | null = null;
   private sweep: AudioBuffer | null = null;
+  private sweepDown: AudioBuffer | null = null;
   private sweepSources: AudioBufferSourceNode[] = [];
   usingSamples = false;
 
@@ -97,16 +98,44 @@ export class Player {
     await this.waitUntil(t0 + totalMs / 1000 + 0.3);
   }
 
-  /** Suona il conteggio e risolve con l'istante (ms, orologio audio) in cui finisce. */
-  async playCountIn(ex: Exercise): Promise<number> {
+  /**
+   * Suona il conteggio con gli sweep (l'accento è discendente), che servono anche a misurare il ritardo del
+   * tentativo. Risolve con gli istanti dei battiti e della fine del conteggio (ms, orologio audio).
+   */
+  async playCountIn(ex: Exercise): Promise<{ beatsMs: number[]; endMs: number }> {
     this.stop();
-    const click = this.getClick();
-    const t0 = audioContext().currentTime + LEAD_S;
+    const ctx = audioContext();
+    const { up, down } = this.sweepBuffers();
+    const t0 = ctx.currentTime + LEAD_S;
     const { clicks, totalMs } = buildCountIn(ex);
-    for (const c of clicks) click.triggerAttackRelease(c.accent ? 'C7' : 'G6', 0.04, t0 + c.timeMs / 1000);
+    this.sweepSources = clicks.map(c => this.startSweep(c.accent ? down : up, t0 + c.timeMs / 1000));
     const end = t0 + totalMs / 1000;
     await this.waitUntil(end);
-    return end * 1000;
+    return { beatsMs: clicks.map(c => t0 * 1000 + c.timeMs), endMs: end * 1000 };
+  }
+
+  private sweepBuffers(): { up: AudioBuffer; down: AudioBuffer } {
+    const ctx = audioContext();
+    if (!this.sweep || !this.sweepDown || this.sweep.sampleRate !== ctx.sampleRate) {
+      const make = (dir: 'up' | 'down') => {
+        const data = makeSweep(ctx.sampleRate, dir);
+        const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+        buf.getChannelData(0).set(data);
+        return buf;
+      };
+      this.sweep = make('up');
+      this.sweepDown = make('down');
+    }
+    return { up: this.sweep, down: this.sweepDown };
+  }
+
+  private startSweep(buffer: AudioBuffer, at: number): AudioBufferSourceNode {
+    const ctx = audioContext();
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.start(at);
+    return src;
   }
 
   /** Click singoli agli istanti dati (ms dall'avvio); risolve con l'istante audio di ciascun click. */
@@ -122,20 +151,9 @@ export class Player {
   /** Sweep di calibrazione agli istanti dati (ms dall'avvio); risolve con l'istante audio di emissione di ciascuno. */
   async playSweeps(timesMs: number[], tailMs: number): Promise<number[]> {
     this.stop();
-    const ctx = audioContext();
-    if (!this.sweep || this.sweep.sampleRate !== ctx.sampleRate) {
-      const data = makeSweep(ctx.sampleRate);
-      this.sweep = ctx.createBuffer(1, data.length, ctx.sampleRate);
-      this.sweep.getChannelData(0).set(data);
-    }
-    const t0 = ctx.currentTime + LEAD_S;
-    this.sweepSources = timesMs.map(t => {
-      const src = ctx.createBufferSource();
-      src.buffer = this.sweep;
-      src.connect(ctx.destination);
-      src.start(t0 + t / 1000);
-      return src;
-    });
+    const { up } = this.sweepBuffers();
+    const t0 = audioContext().currentTime + LEAD_S;
+    this.sweepSources = timesMs.map(t => this.startSweep(up, t0 + t / 1000));
     await this.waitUntil(t0 + (timesMs[timesMs.length - 1] + tailMs) / 1000);
     this.dropSweeps();
     return timesMs.map(t => t0 * 1000 + t);
