@@ -107,7 +107,7 @@ Tre schermate, tutte leggibili a distanza di leggio, con pulsanti grandi e testo
 - **Esercizio:** riascolta la traccia quante volte vuoi, interruttore spartito sì/no, poi "Suono": parte il conteggio d'attacco di una battuta e l'app ascolta finché l'esercizio finisce o tocchi stop.
 - **Riepilogo:** punteggio, esito nota per nota sullo spartito con colori per giusta, calante/crescente, in anticipo/in ritardo; pulsanti "Riprova" e "Prossimo".
 
-Al primo avvio, e poi a richiesta, una schermata di calibrazione: suoni qualche nota a tempo di metronomo e l'app misura la latenza del microfono. Lo schermo resta acceso durante l'esercizio.
+Al primo avvio, e poi a richiesta, una schermata di calibrazione: suoni qualche nota a tempo di metronomo e l'app misura la latenza del microfono. Dal 2026-12-16 la calibrazione ha due modalità (con il violino, preceduta da una battuta a vuoto, e automatica con sweep): vedi `2026-12-16-calibrazione-design.md`. Lo schermo resta acceso durante l'esercizio.
 
 ## Gestione degli errori
 
