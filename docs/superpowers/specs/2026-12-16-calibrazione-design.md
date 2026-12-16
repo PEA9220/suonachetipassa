@@ -95,7 +95,7 @@ Il pulsante "Più tardi"/"Indietro" resta com'è.
   assoluto massimo. Implementazione (diretta o con FFT) a scelta del costruttore, purché l'analisi delle 8
   finestre resti sotto il mezzo secondo su un telefono medio.
 - Uno sweep conta solo se il picco è netto: rapporto tra picco e mediana dei valori assoluti della correlazione
-  nella finestra sopra una soglia (valore iniziale 8, da tarare con i test).
+  nella finestra sopra una soglia: 15 (tarata sui test: solo rumore arriva a circa 7, uno sweep 14 dB sotto il rumore a circa 24).
 - Latenza = mediana di `arrivo_k − e_k` sugli sweep validi; servono almeno 6 sweep validi su 8.
 - La parte di calcolo (correlazione, picco, mediana) sta in `src/core/` senza dipendenze dal browser, come
   `computeLatency`, così è testabile.
